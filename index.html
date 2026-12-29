@@ -424,7 +424,7 @@ addStall('pizza', {
     if (need && got < need) s.log.realPizza = (s.log.realPizza || 0) + 1;
     if (got) { const k = s.pick(Object.keys(TOPPINGS)); g.topping = k; (s.log.toppings ??= {})[k] = 1; s.log.eaten = (s.log.eaten || 0) + got; if (s.rnd() < .55) s.say(g, TOPPINGS[k][1], 2.8); s.mood(g, 3); }
     else { g.topping = null; s.mood(g, 12); if (s.rnd() < .3) s.say(g, 'Is this... cheese?'); }
-    return t > 0 && s.rnd() < clamp((t - s.limit('trash')) * .2, 0, .75) && (s.diagnose(g, 'trash'), true);
+    return t > 0 && s.overdose(g, 'trash', t);
   },
   info: s => STALLS.pizza.mix(s) > 7 ? 'The oven has asked for a lawyer.' : STALLS.pizza.mix(s) === 0 ? 'Real cheese. Nobody trusts it.' : `${s.q.pizza.length} waiting. The recipe changes with the wind.`,
   top(kit, id, x, y, z = 1, a = 0) { // one topping; also used big in reels
@@ -920,9 +920,9 @@ class Sim {
   }
   diagnose(g, k) {
     this.log.diag[k]++; this.sickTotal++; g.state = 'diag'; g.wait = 2.6; g.diag = DIAG[k]; this.mood(g, -26); this.pay('refunds', 9); this.emit('diag', { x: g.x, y: g.y, k });
-    if (k !== 'salt') g.nausea += g.relief > 0 ? 10 : 45;
+    if (k !== 'salt') g.nausea += g.relief > 0 ? 6 : 25;
   }
-  overdose(g, k) { return this.rnd() < clamp((this.cur[k] - this.limit(k)) * .2, 0, .75) && (this.diagnose(g, k), true); }
+  overdose(g, k, v = this.cur[k]) { return !g.ill && this.rnd() < clamp((v - this.limit(k)) * .1, 0, .4) && (g.ill = true, this.diagnose(g, k), true); } // at most one diagnosis per guest
   leave(g, angry) { g.angry = angry;
     if (!angry && this.phase === 'open') for (const id of this.shops) if (STALLS[id].exit?.(this, g) && this.q[id].length < 6) return this.join(g, id);
     this.go(g, GATE.x + (this.rnd() - .5) * 14, GATE.y - 4, 'exit'); for (const m of this.guests) if (m.lead === g && ['idle', 'walk'].includes(m.state) && m.next !== 'exit') this.leave(m, angry); }
@@ -982,7 +982,7 @@ class Sim {
     this.emit('burst');
   }
   vomit(g) {
-    g.nausea = 0; g.relief = 28; if (g.oil > 5 && g.justRode) this.insight('green'); g.oil = 0; g.hunger = 70; this.log.sick++; this.mood(g, -7);
+    g.nausea = 0; g.relief = 60; if (g.oil > 5 && g.justRode) this.insight('green'); g.oil = 0; g.hunger = 70; this.log.sick++; this.mood(g, -7);
     if (this.puddles.length < 16) this.puddles.push({ x: g.x + 9, y: Math.max(g.y + 3, 250), hue: this.int(0, 3), t: 0 });
     this.say(g, this.pick(['Better!', 'More fries?', 'Encore.', 'I had room anyway.'])); this.emit('vomit', { x: g.x, y: g.y });
   }
@@ -1079,7 +1079,7 @@ class Sim {
   }
   unloadRide(R) {
     const D = RIDES[R.id];
-    R.riders.forEach((g, i) => { g.x = D.exit[0] + i * D.exit[1]; g.y = 246 + (i % 2) * 4; this.mood(g, 9); g.nausea += D.nausea + g.oil * 5 + g.sugar * 1.5; g.justRode = true; this.idle(g); });
+    R.riders.forEach((g, i) => { g.x = D.exit[0] + i * D.exit[1]; g.y = 246 + (i % 2) * 4; this.mood(g, 9); g.nausea += D.nausea * .8 + g.oil * 3.4 + g.sugar; g.justRode = true; this.idle(g); });
     R.riders = []; R.wob = 0;
   }
   stepTrain(dt) {
@@ -1110,7 +1110,7 @@ class Sim {
   }
   unload() {
     const T = this.train; T.state = 'station'; T.t = 1.3;
-    T.riders.forEach((g, i) => { g.x = 60 - i * 9; g.y = 250 + (i % 2) * 4; this.mood(g, 13); g.nausea += 14 + g.oil * 5.5 + g.sugar * 1.5; g.justRode = true; this.idle(g); });
+    T.riders.forEach((g, i) => { g.x = 60 - i * 9; g.y = 250 + (i % 2) * 4; this.mood(g, 13); g.nausea += 11 + g.oil * 3.7 + g.sugar; g.justRode = true; this.idle(g); });
     T.riders = [];
     this.wear('coaster', 1);
   }
@@ -1209,10 +1209,10 @@ class Sim {
     if (g.state === 'chute') { g.y += g.vy * dt; g.x += Math.sin(g.life * 2) * 16 * dt; g.rot = Math.sin(g.life * 2) * .2; if (g.y > 375) { g.rot = 0; this.say(g, 'Lovely view.'); this.idle(g); } return; }
     if (g.state === 'under') { g.wait -= dt; if (g.wait <= 0) { g.x = WC.x - 24; g.y = WC.y + 2; g.dust = 0; this.say(g, this.pick(['So that is where it goes.', 'It is warm down there.'])); this.emit('pop', { x: g.x, y: g.y }); this.idle(g); g.wait = 1.4; } return; }
     if (g.state === 'crater' || g.state === 'bush') { g.wait -= dt; if (g.wait <= 0) { g.rot = 0; this.say(g, this.pick(['Four stars.', 'Is there a photo?', 'My fries survived.', 'I found a coin.'])); this.idle(g); } return; }
-    if (this.phase === 'open') { g.thirst += dt * .75; g.hunger += dt * .7; g.sweet += dt * .7; if (this.litter.length > 12) g.mood = Math.max(0, g.mood - dt * (this.litter.length - 12) * .012); g.nausea = Math.max(0, g.nausea - dt * 1.3); }
+    if (this.phase === 'open') { g.thirst += dt * .75; g.hunger += dt * .7; g.sweet += dt * .7; if (this.litter.length > 12) g.mood = Math.max(0, g.mood - dt * (this.litter.length - 12) * .012); g.nausea = Math.max(0, g.nausea - dt * 1.45); }
     if (g.nausea > 88 && !['enter', 'diag', 'service'].includes(g.state)) this.vomit(g);
     if (g.state !== 'enter' && !(g.slip > 0) && this.phase === 'open') for (const p of this.puddles) if (p.t > 1 && Math.abs(p.x - g.x) < 9 && Math.abs(p.y - g.y) < 6 && !(g.sure > 0)) {
-      g.sure = 7; if (this.rnd() < .55) { g.slip = 1.3; this.mood(g, -8); this.log.slips++; this.emit('slip', { x: g.x, y: g.y }); } else { if (!(g.relief > 0)) g.nausea += 20; this.mood(g, -4); } }
+      g.sure = 7; if (this.rnd() < .55) { g.slip = 1.3; this.mood(g, -8); this.log.slips++; this.emit('slip', { x: g.x, y: g.y }); } else { if (!(g.relief > 0)) g.nausea += 8; this.mood(g, -4); } }
     if (g.slip > 0) { g.slip -= dt; return; }
     switch (g.state) {
       case 'enter': if (g.delay > 0) { g.delay -= dt; return; } if (!g.inline) { g.inline = this.move(g, GATE.x, 460, dt); break; } if (this.move(g, GATE.x, GATE.y - 12, dt)) { g.y = GATE.y - 12; this.wander(g); g.ty = 365 + this.rnd() * 30; } break;
@@ -1455,7 +1455,7 @@ const KIT = { box, dot, line, label, SKIN, SHIRT, get c() { return c; }, get clo
     else { line([[0, 4], [6, 6], [9, 2]], '#ffb3dc', 1.3); dot(0, 0, 4.2, col, 5.2); dot(0, -6, 3.4, col); dot(-3.4, -9, 2, col); dot(3.4, -9, 2, col); dot(-3.4, -9, 1, '#fff8'); dot(3.4, -9, 1, '#fff8'); for (const s of [-1.5, 1.5]) { line([[s - .8, -7.6], [s + .8, -6]], '#222', .7); line([[s + .8, -7.6], [s - .8, -6]], '#222', .7); } box(-.9, -4, 1.8, 1.7, '#fff', .3); c.fillStyle = '#e8351f'; c.beginPath(); c.moveTo(0, -2); c.lineTo(-3.6, -3.6); c.lineTo(-3.6, 0); c.lineTo(3.6, -3.6); c.lineTo(3.6, 0); c.fill(); } c.restore(); } };
 function rat(o) { c.save(); c.translate(o.x, o.y); c.scale(o.face || 1, 1); if (o.dead) { c.translate(0, -3); c.scale(1.25, -1.25); } const w = o.dead ? 0 : Math.sin(clock * 30) * 1.5; dot(0, 0, 9, '#5a1c4530', 2); line([[-6, -3], [-12, -5], [-15, -2]], '#d79aa8', 1.4); for (const x of [-4, 3]) line([[x, -2], [x + w, 1]], '#7d7488', 1.6); dot(0, -4, 7, '#7d7488', 4.2); dot(7, -5, 3.6, '#7d7488', 3); dot(5, -8, 2, '#a59cb0'); dot(10.4, -4.6, .9, '#ffb3dc'); if (o.dead) { line([[6.6, -6.4], [8.6, -4.4]], '#222', .8); line([[8.6, -6.4], [6.6, -4.4]], '#222', .8); } else dot(7.6, -5.6, .8, '#222'); c.restore(); }
 function head(g, up) { // origin: chin
-  const sick = clamp((g.nausea - 28) / 50, 0, 1), skin = mix(SKIN[g.skin], '#74c043', sick), dry = g.dry > 0;
+  const sick = clamp((g.nausea - 42) / 42, 0, 1), skin = mix(SKIN[g.skin], '#74c043', sick), dry = g.dry > 0;
   c.save(); if (dry) c.scale(.8, .92);
   const H = HAIR[g.hat], kid = g.kind === 'kid', f = g.sex === 'f', m = g.sex === 'm', v = g.id % 3;
   if (f && !kid && v !== 1) box(-9.4, -12, 18.8, v ? 13 : 17, H, 5); if (f && kid) for (const s of [-9.6, 9.6]) { dot(s, -5, 3.2, H, 4.6); dot(s * .9, -9, 1.7, '#e8351f'); } // long hair, or pigtails
