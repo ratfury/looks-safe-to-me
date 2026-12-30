@@ -74,7 +74,7 @@ dialog::backdrop{background:#1b0618c4}
 @media(max-height:640px) and (max-width:759px){.card canvas{height:76px}.sl{min-height:42px}#panel{padding-bottom:8px}}
 @media(prefers-reduced-motion:reduce){#toast div,#stampfx.go{animation-duration:.01s}#stampfx.go{animation:hold 1s}@keyframes hold{to{visibility:visible}}}
 .rl{display:flex;gap:6px;margin-bottom:6px;overflow-x:auto}.rl button{flex:1 0 auto;background:var(--plum2);color:#fff;box-shadow:none;min-height:44px;font-size:14px;padding:4px 8px}.rl [aria-pressed=true]{outline:3px solid var(--yel);outline-offset:-3px}
-.sl.w{grid-template-columns:auto minmax(0,1fr) 72px}.sl.w output{font-size:16px}.eff{font-size:13.5px;line-height:1.25;color:#f6e3f2;margin:-5px 0 3px}
+.sl.w{grid-template-columns:auto minmax(0,1fr) 84px}.sl.w output{font-size:16px}.eff{font-size:13.5px;line-height:1.25;color:#f6e3f2;margin:-5px 0 3px}
 .rd{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:10px;align-items:center;margin-bottom:6px}.rd button{font-size:14px;padding:4px 6px}.rd .sl{grid-template-columns:minmax(66px,auto) minmax(0,1fr) 34px;gap:8px}
 .shop{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px 12px;align-items:center;padding:10px 0;border-top:1px solid #2a0d2633}.shop canvas{width:104px;height:84px;border-radius:8px}.shop b{display:block;font:400 20px/1.1 "Lilita One",Impact,sans-serif}.shop button{grid-column:1/3}.shop.own{opacity:.75}.cat{display:flex;gap:5px;margin:10px 0}.cat button{flex:1 1 auto;font-size:14px;padding:4px;min-height:42px;box-shadow:none;background:#eadfe8}.cat [aria-pressed=true]{background:var(--plum);color:var(--yel)}.opt.wrap{flex-wrap:wrap}.opt.wrap button{flex:1 1 30%}
 /* pixel look */
@@ -454,6 +454,7 @@ Object.assign(STALLS.cola, { // seen from above
 STALLS.cola.toy = (B, s) => { B.model('i_cup', STALLS.cola.tint(s).slice(0, 7)); };
 
 // Guests drop litter. Litter goes on the pizza. Guests buy the pizza.
+const CHEESY = ['It bounces.', 'The cheese has a recycling code.', 'It says: cheese style.', 'My slice is still attached to the stand.']; // what people say about cheese that never met a cow
 const TOPPINGS = { // only things people really drop in a theme park
   napkin: ['used napkin', 'The napkin was used.'], receipt: ["yesterday's receipt", 'The bill was inside.'], balloon: ['half a balloon', 'It squeaks when I chew.'],
   cup: ['paper cup', 'There is still soda in it.'], stick: ['ice cream stick', 'It comes with a handle.'], ticket: ['admission ticket', 'I ate my admission ticket.'],
@@ -461,23 +462,25 @@ const TOPPINGS = { // only things people really drop in a theme park
 addStall('pizza', {
   name: 'Pizza', place: 'Pizza stand', sign: 'PIZZA', bill: 'Pizza', price: 600, text: 'With regional ingredients. They come from the bin, so buy one.', x: 562, y: 326, w: 84, col: '#b8321f', queue: [562, 344, 13], time: 1.7, cam: [562, 290, 145],
   sets: [
-    { k: 'trash', name: 'Regional', max: 10, def: 4, col: '#8fae5a', batch: true, words: v => v * 10 + '%', needs: s => s.lvl.bins > 0, eff: (s, v, o) => `Cost per pizza: ${was(usd(STALLS.pizza.cost({ trash: o })), usd(STALLS.pizza.cost({ trash: v })))}.` },
+    { k: 'trash', name: 'Regional', max: 10, def: 4, col: '#8fae5a', batch: true, words: v => v * 10 + '%', needs: s => s.lvl.bins > 0, eff: (s, v, o) => `Cost per pizza: ${was(usd(STALLS.pizza.cost({ trash: o, fake: s.set.fake })), usd(STALLS.pizza.cost({ trash: v, fake: s.set.fake })))}.` },
+    { k: 'fake', name: 'Cheese', max: 10, def: 0, col: '#ffb52e', batch: true, words: v => `${100 - v * 10}% real, ${v * 10}% fake`, eff: (s, v, o) => { const q = STALLS.pizza.real(s), at = n => usd(STALLS.pizza.cost({ ...q, fake: n })); return `Cost per pizza: ${was(at(o), at(v))}.`; } },
     { k: 'pizzaP', name: 'Price', min: 1, max: 20, def: 7, money: true }],
-  cost: set => 4.4 - .38 * set.trash,
+  cost: set => (4.4 - .38 * set.trash) * (1 - .045 * (set.fake || 0)),
   mix: s => s.lvl.bins ? s.cur.trash : 0, // litter has to be collected first: without a bin there is only real cheese
   real: s => ({ ...s.set, trash: s.lvl.bins ? s.set.trash : 0 }),
   want: (s, g) => g.hunger > 42 ? g.hunger + 10 : 0,
   refuse(s, g) { const p = s.set.pizzaP; if (p > g.rich * (5 + g.mood / 14)) { g.hunger -= 25; return `$${p} for that?`; } },
   serve(s, g) {
-    const need = Math.ceil(STALLS.pizza.mix(s) / 3), got = s.takeTrash(need), t = need ? STALLS.pizza.mix(s) * got / need : 0; // no litter left: real cheese, expensive and healthy
-    s.earn('pizza', s.set.pizzaP); s.pay('goods', this.cost({ trash: t })); s.emit('cash', { x: g.x, y: g.y, v: s.set.pizzaP });
-    g.hunger = 0; g.slice = 7; g.thirst += 22; g.bladder += 12; g.nausea += t * (g.relief > 0 ? 1 : 2);
+    const fake = s.cur.fake || 0, need = Math.ceil(STALLS.pizza.mix(s) / 3), got = s.takeTrash(need), t = need ? STALLS.pizza.mix(s) * got / need : 0; // no litter left: real cheese, expensive and healthy
+    s.earn('pizza', s.set.pizzaP); s.pay('goods', this.cost({ trash: t, fake })); s.emit('cash', { x: g.x, y: g.y, v: s.set.pizzaP });
+    g.hunger = fake * 2.6; g.slice = 7; g.thirst += 22 + fake * 1.4; g.bladder += 12; g.nausea += (t * 2 + fake * .5) * (g.relief > 0 ? .5 : 1);
     if (need && got < need) s.log.realPizza = (s.log.realPizza || 0) + 1;
     if (got) { const k = s.pick(Object.keys(TOPPINGS)); g.topping = k; (s.log.toppings ??= {})[k] = 1; s.log.eaten = (s.log.eaten || 0) + got; if (s.rnd() < .55) s.say(g, TOPPINGS[k][1], 2.8); s.mood(g, 3); }
-    else { g.topping = null; s.mood(g, 12); if (s.rnd() < .3) s.say(g, 'Is this... cheese?'); }
-    return (t > 0 && s.overdose(g, 'trash', t)) || s.feast(g, 1);
+    else { g.topping = null; s.mood(g, 12 - fake); if (s.rnd() < .3 && fake < 4) s.say(g, 'Is this... cheese?'); }
+    if (fake > 3 && s.rnd() < fake * .035) s.say(g, s.pick(CHEESY), 2.8);
+    return (t > 0 && s.overdose(g, 'trash', t)) || (fake > 0 && s.overdose(g, 'fake', fake)) || s.feast(g, 1);
   },
-  info: s => STALLS.pizza.mix(s) > 7 ? 'The oven has asked for a lawyer.' : STALLS.pizza.mix(s) === 0 ? 'Real cheese. Nobody trusts it.' : `${s.q.pizza.length} waiting. The recipe changes with the wind.`,
+  info: s => STALLS.pizza.mix(s) > 7 ? 'The oven has asked for a lawyer.' : (s.cur.fake ?? s.set.fake) > 6 ? 'The cheese does not melt. It waits.' : STALLS.pizza.mix(s) === 0 && !s.set.fake ? 'Real cheese. Nobody trusts it.' : `${s.q.pizza.length} waiting. The recipe changes with the wind.`,
   top(kit, id, x, y, z = 1, a = 0) { // one topping
     const { c, box, dot, line } = kit; c.save(); c.translate(x, y); c.rotate(a); c.scale(z, z);
     if (id === 'napkin') { dot(-2, 0, 6.5, '#fffdf6', 5.4); dot(3, -2, 5, '#fffdf6', 4.6); dot(3, 3, 4.4, '#efe6df', 3); line([[-6, -1], [-1, 1], [3, -3]], '#cfc4bd', .9); line([[0, 4], [5, 1]], '#cfc4bd', .9); dot(-2, 1.4, 2.4, '#e8351f', 1.7); dot(1.6, .4, 1, '#e8351f'); }
@@ -495,12 +498,16 @@ addStall('pizza', {
     const n = STALLS.pizza.mix(s); for (let i = 0; i < Math.ceil(n / 2); i++) { const x = 606 + (i % 3) * 11, y = 326 - (i > 2 ? 10 : 0); dot(x, y - 5, 6, '#34302f', 6.5); line([[x - 2, y - 11], [x, y - 14], [x + 2, y - 11]], '#34302f', 1.6); }
     box(526, 267, 36, 10, '#fffdf6', 1); label('REGIONAL', 544, 274, 5.4, '#2a0d26'); box(566, 267, 33, 10, '#fffdf6', 1); label('NO PINEAPPLE', 582.5, 274, 4.4, '#e8351f');
   },
-  diag: { trash: ['WALKING LITTER BIN', 'Walking litter bin', 'Emptied on Tuesdays.'] }, limits: { trash: [5, 7] },
+  diag: { trash: ['WALKING LITTER BIN', 'Walking litter bin', 'Emptied on Tuesdays.'], fake: ['PULLING STRINGS', 'Pulling strings', 'Please do not cut loose.'] }, limits: { trash: [5, 7], fake: [8, 9] },
   notes: [
+    [s => s.set.fake >= 5 && s.rides.coaster && s.parts.wheels.c < 38 && !s.parts.wheels.tape, 'The pizza stand is missing a wheel of fake cheese. The rollercoaster has all its wheels again.'],
+    [s => s.cur.fake >= 6 && s.log.pizza > 25, 'A cow has asked to be removed from the pizza sign.'],
     [s => (s.log.eaten || 0) > 12, 'The park looks suspiciously clean today.'],
-    [s => (s.log.realPizza || 0) > 2, 'The pizza chef had to buy real cheese. He is crying.'],
+    [s => (s.log.realPizza || 0) > 2 && !s.cur.fake, 'The pizza chef had to buy real cheese. He is crying.'],
     [s => STALLS.pizza.mix(s) >= 6 && (s.log.eaten || 0) > 6, 'Several guests rustle when they walk.']],
   de: {
+    'Cheese': 'Käse', '#% real, #% fake': '#% echt, #% Kunst', 'It bounces.': 'Die hüpft ja.', 'The cheese has a recycling code.': 'Auf dem Käse ist ein Recyclingzeichen.', 'It says: cheese style.': 'Da steht: nach Käse-Art.', 'My slice is still attached to the stand.': 'Mein Stück hängt noch an der Bude.', 'The cheese does not melt. It waits.': 'Der Käse schmilzt nicht. Er wartet.',
+    'PULLING STRINGS': 'ZIEHT FÄDEN', 'Pulling strings: #.': 'Zieht Fäden: #.', 'Please do not cut loose.': 'Bitte nicht losschneiden.', 'The pizza stand is missing a wheel of fake cheese. The rollercoaster has all its wheels again.': 'In der Pizzabude fehlt ein Laib Kunstkäse. Dafür hat die Achterbahn wieder alle Räder.', 'A cow has asked to be removed from the pizza sign.': 'Eine Kuh möchte nicht mehr mit der Pizza in Verbindung gebracht werden.', 'CHEESE': 'NACH', 'STYLE': 'KÄSE-ART',
     'Pizza': 'Pizza', 'Pizza stand': 'Pizzabude', 'With regional ingredients. They come from the bin, so buy one.': 'Mit regionalen Zutaten. Die kommen aus dem Mülleimer, also kauf einen.', 'Regional': 'Regional', 'Cost per pizza: $#.#.': 'Kosten pro Pizza: $#.#.', 'Cost per pizza: $#.# → $#.#.': 'Kosten pro Pizza: $#.# → $#.#.',
     'used napkin': 'benutzte Serviette', "yesterday's receipt": 'Kassenbon von gestern', 'half a balloon': 'halber Luftballon', 'paper cup': 'Pappbecher', 'ice cream stick': 'Eisstiel', 'admission ticket': 'Eintrittskarte',
     'The napkin was used.': 'Die Serviette war schon benutzt.', 'The bill was inside.': 'Die Rechnung war schon drin.', 'It squeaks when I chew.': 'Es quietscht beim Kauen.', 'There is still soda in it.': 'Da ist noch Limo drin.', 'It comes with a handle.': 'Praktisch, mit Stiel.', 'I ate my admission ticket.': 'Ich habe meine Eintrittskarte gegessen.', 'Is this... cheese?': 'Ist das etwa... Käse?',
@@ -511,7 +518,7 @@ addStall('pizza', {
 });
 
 Object.assign(STALLS.pizza, { // seen from above
-  tile: [12.2, 5.6, 1.75, 1.1], dark: '#8f2415', note: () => ['NO', 'PINEAPPLE'],
+  tile: [12.2, 5.6, 1.75, 1.1], dark: '#8f2415', note: s => s?.set.fake > 4 ? ['CHEESE', 'STYLE'] : ['NO', 'PINEAPPLE'],
   front({ box, dot, clock }, w) { box(w - 24, 7, 17, 16, '#8d93a8', 2); box(w - 22, 13, 13, 8, '#34102f', 1); for (let i = 0; i < 3; i++) dot(w - 19 + i * 3.6, 19, 1.8, i % 2 ? '#ffd23f' : '#f58220', 2 + Math.sin(clock * 9 + i) * 1.2); },
   around({ at, ink, dot, line }, s, x1, y1) { const n = Math.ceil(STALLS.pizza.mix(s) / 2); for (let i = 0; i < n; i++) at(x1 + .28 + (i % 3) * .26, y1 - .9 + (i % 3) * .3 + (i > 2 ? .1 : 0), i > 2 ? 10 : 0, () => ink(() => { dot(0, -6, 7, '#4a3a4a', 7.5); line([[-2, -13], [0, -17], [2, -13]], '#4a3a4a', 2); })); },
 });
@@ -1989,14 +1996,33 @@ function settle(g, dt) { // moves the picture of a guest after the guest of the 
   const dx = goal[0] - d.x, dy = goal[1] - d.y, D = Math.hypot(dx, dy), s = Math.min(D * (1 - Math.exp(-dt * 10)), 7 * dt); d.go = D > .02; if (D > .001) { d.x += dx / D * s; d.y += dy / D * s; }
   if (s > .1 * dt) { d.face = dx - dy > 0 ? 1 : -1; d.away = dx + dy < -.01; } else if (st === 'queue') d.away = g.qk !== 'wc'; else d.away = false;
 }
+const girth = g => .235 * (g.kind === 'kid' ? .76 : g.kind === 'eater' ? 1.2 : 1) * (g.fat ? 1.22 : 1); // how wide somebody is, in tiles
+const ghostly = g => ['ride', 'gone', 'fly', 'chute', 'under', 'bush'].includes(g.state) || g.d.pop > 0 || g.d.z > 0 || (g.state === 'enter' && g.delay > 0); // not on the ground with the others
+function makeWay(dt) { // people see each other coming and step aside; only the picture moves, the rules know nothing about it
+  const L = [], cap = 2.4 * dt, add = (d, r, id, m, fam) => { const vx = d.lx == null ? 0 : (d.x - d.lx) / dt, vy = d.lx == null ? 0 : (d.y - d.ly) / dt, k = Math.min(1, dt * 12); d.lx = d.x; d.ly = d.y; d.vx = lerp(d.vx || 0, clamp(vx, -3, 3), k); d.vy = lerp(d.vy || 0, clamp(vy, -3, 3), k); const f = Math.exp(-dt * 1.8); L.push({ d, r, id, m, fam, ox: d.ox || 0, oy: d.oy || 0, x: d.x + (d.ox || 0) * f, y: d.y + (d.oy || 0) * f }); };
+  for (const g of [...sim.guests, ...sim.waiting, ...sim.team]) { const d = g.d; if (!d) continue; if (ghostly(g)) { if (d.ox || d.oy) { const f = Math.exp(-dt * 6); d.ox *= f; d.oy *= f; d.x += d.ox; d.y += d.oy; } d.lx = null; continue; } add(d, girth(g), g.id ?? 0, ['queue', 'diag', 'service', 'wait'].includes(g.state) && !d.go ? 4 : d.go ? 1 : 1.6, g.fam); }
+  for (const o of ghosts) add(o, girth(o.g), o.g.id, o.go ? 1 : 1.6, o.g.fam);
+  const near = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) < 1.7 && Math.abs(dy) < 1.7) near.push([a, b, (a.r + b.r) * (a.fam && a.fam === b.fam ? .92 : 1)]); }
+  for (const [a, b, need] of near) { // on the way to a collision within the next second: both keep to one side
+    const wx = b.d.vx - a.d.vx, wy = b.d.vy - a.d.vy, w = wx * wx + wy * wy; if (w < .1) continue; const qx = b.x - a.x, qy = b.y - a.y, s = -(qx * wx + qy * wy) / w; if (s <= 0 || s > 1.1) continue;
+    let mx = qx + wx * s, my = qy + wy * s, m = Math.hypot(mx, my); if (m >= need + .05) continue; if (m < .06) { const l = Math.sqrt(w); mx = wy / l; my = -wx / l; m = 1; } // straight ahead: everybody keeps right
+    const p = (need + .05 - Math.min(m, need)) * Math.min(1, dt / (s * .5 + .1)), n = a.m + b.m; a.x -= mx / m * p * b.m / n; a.y -= my / m * p * b.m / n; b.x += mx / m * p * a.m / n; b.y += my / m * p * a.m / n;
+  }
+  for (let k = 0; k < 4; k++) {
+    for (const [a, b, need] of near) { let dx = b.x - a.x, dy = b.y - a.y, D = Math.hypot(dx, dy); if (D >= need) continue; if (D < .01) { dx = Math.cos(a.id * 2.4 + b.id); dy = Math.sin(a.id * 2.4 + b.id); D = 1; } const p = need - (D === 1 ? 0 : D), n = a.m + b.m; a.x -= dx / D * p * b.m / n; a.y -= dy / D * p * b.m / n; b.x += dx / D * p * a.m / n; b.y += dy / D * p * a.m / n; }
+    for (const a of L) { for (const [x, y, w, h] of solid) { const l = a.x - x + .12, r = x + w + .12 - a.x, u = a.y - y + .12, o = y + h + .12 - a.y; if (l <= 0 || r <= 0 || u <= 0 || o <= 0) continue; const q = Math.min(l, r, u, o); if (q === l) a.x -= l; else if (q === r) a.x += r; else if (q === u) a.y -= u; else a.y += o; } const inn = a.d.y < FENCE - .2; a.x = clamp(a.x, .3, NX - .3); if (inn && a.d.y < FENCE - .5) a.y = Math.min(a.y, FENCE - .25); }
+  }
+  for (const a of L) { const d = a.d; let tx = a.x - d.x, ty = a.y - d.y; const far = Math.hypot(tx, ty); if (far > 1.4) { tx *= 1.4 / far; ty *= 1.4 / far; } let dx = tx - a.ox, dy = ty - a.oy, D = Math.hypot(dx, dy); if (!d.go && D < .22 * dt) dx = dy = D = 0; if (D > cap) { dx *= cap / D; dy *= cap / D; } d.ox = a.ox + dx; d.oy = a.oy + dy; if (Math.min(D, cap) > .35 * dt) d.go = true; d.x += d.ox; d.y += d.oy; }
+}
+const unway = d => { if (d && d.ox != null) { d.x -= d.ox; d.y -= d.oy; } };
 function settleAll(dt) {
-  grow();
+  grow(); if (!(dt > 0)) return; for (const g of [...sim.guests, ...sim.waiting, ...sim.team]) if (g.state !== 'ride') unway(g.d); for (const o of ghosts) unway(o);
   TOILET[2] = wcWide(); solid = [TOILET, ...sim.shops.map(boxOf)]; for (const id in sim.rides) { const R = sim.rides[id]; for (const g of R.riders) { const q = rideSpot(R, g.seat); g.d = { ...q }; } }
   const now = new Set(sim.guests); for (const [g, d] of exits) if (!now.has(g)) { exits.delete(g); if (ghosts.length < 40) ghosts.push({ g, x: d.x, y: d.y, t: 0 }); } // they still have to walk out of the gate
   for (const g of sim.guests) { settle(g, dt); if (g.next === 'exit' && g.state === 'walk') exits.set(g, g.d); else exits.delete(g); } for (const g of sim.waiting) { settle(g, dt); g.d.away = (g.id + clock * .3 | 0) % 3 > 0; } for (const g of sim.team) settle(g, dt);
   const here = sim.bus.state === 'stop'; ghosts.forEach((o, i) => { // out of the gate, to the bus stop, home
     o.t += dt; const [tx, ty] = o.y < FENCE + .25 ? [o.x, FENCE + .3] : here ? [4.7, 14.7] : [3.7 - i % 9 * .32, 14.32 + i % 2 * .22], dx = tx - o.x, dy = ty - o.y, D = Math.hypot(dx, dy), s = Math.min(D, (here ? 2.6 : 1.6) * dt); o.go = D > .03; if (o.go) { o.x += dx / D * s; o.y += dy / D * s; o.face = dx - dy > 0 ? 1 : -1; } else if (here && o.y > FENCE + .6) o.done = 1;
-  }); ghosts = ghosts.filter(o => !o.done);
+  }); ghosts = ghosts.filter(o => !o.done); makeWay(dt);
   for (const o of sim.debris) { if (o.delay > 0) continue; const f = o.f ??= (() => { const q = RIDES[o.ride].spot(sim.rides[o.ride], o.kind % 6); return { x: q.x, y: q.y, z: q.z + 6, vx: Math.random() * 5 - 1.5, vy: 1 + Math.random() * 2.4, vz: 150 + Math.random() * 90, a: 0 }; })();
     if (f.done) continue; f.vz -= 270 * dt; f.x = clamp(f.x + f.vx * dt, .3, NX - .4); f.y = clamp(f.y + f.vy * dt, .3, FENCE - .4); f.z += f.vz * dt; f.a += o.w * dt; if (f.z < 0 && f.vz < 0) { f.z = 0; if (f.vz < -70) { f.vz *= -.4; f.vx *= .5; f.vy *= .5; o.w *= .4; puff(...P(f.x, f.y), 9, '#c98f6b', 70); noise(.3, 220, .4); } else { f.done = 1; f.a = Math.round(f.a / Math.PI) * Math.PI + .1; } } }
 }
