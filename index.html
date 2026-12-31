@@ -342,6 +342,7 @@ addStall('fries', {
     { k: 'portion', name: 'Portion', max: 10, def: 3, col: '#ffd23f', batch: true, words: v => ['one chip', 'tiny', 'small', 'normal', 'normal', 'large', 'large', 'family', 'bucket', 'bathtub', 'skip'][v], eff: (s, v, o) => `Cost per portion: ${was(usd(STALLS.fries.cost({ ...s.set, portion: o })), usd(STALLS.fries.cost({ ...s.set, portion: v })))}.` },
     { k: 'salt', name: 'Salt', max: 10, def: 5, col: '#fffdf6', batch: true },
     { k: 'friesP', name: 'Price', min: 1, max: 12, def: 4, money: true }],
+  oilYear: v => v < 1 ? 'NEW' : v >= 10 ? '1994' : String(new Date().getFullYear() - (v >= 7 ? 1 : 0)), // has to match the slider: weekly and monthly this year, yearly last year
   cost: set => (3.2 - .28 * set.oil) * (.55 + .15 * (set.portion ?? 3)), // rare oil changes are cheap
   want: (s, g) => g.hunger > 45 ? g.hunger : 0,
   taste: s => clamp(.86 * (1 - Math.abs(s.cur.salt - 5.5) / 8), 0, 1.1),
@@ -371,7 +372,7 @@ addStall('fries', {
     const h = 1 + salt * 1.05; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(88 - h * .9, 300); c.lineTo(88, 300 - h); c.lineTo(88 + h * .9, 300); c.fill(); box(99, 291, 5, 9, '#c4c8d2', 1); box(99, 289, 5, 3, '#54545e', 1);
     box(66, 291, 16, 9, '#54545e', 1); box(67, 291, 14, 2.5, col); for (let i = 0; i < 3; i++) dot(70 + i * 4, 290 - (clock * 7 + i * 3) % 7, 1.1, oil > 6 ? '#4a3a4a99' : '#ffffff88');
     const r = 40 + ((clock * 5) % 60); if (r < 92) { dot(r, 321, 3.4, '#7d7488', 2.1); dot(r + 3.4, 320, 1.8, '#7d7488'); line([[r - 3, 321], [r - 8, 319]], '#d79aa8', .8); box(r + 2.2, 316, 2.8, 2.4, '#fff', 1); dot(r + 4.2, 319.6, .4, '#111'); }
-    box(39, 263, 23, 10, '#fffdf6', 1); label(oil < 1 ? 'OIL: NEW' : 'OIL: ' + (oil < 4 ? 2026 : oil < 7 ? 2021 : oil < 10 ? 2009 : 1994), 50.5, 270, 5, '#2a0d26'); box(66, 263, 37, 10, '#fffdf6', 1); label('NOW 4% POTATO', 84.5, 270, 5, '#2a0d26');
+    box(39, 263, 23, 10, '#fffdf6', 1); label('OIL: ' + STALLS.fries.oilYear(oil), 50.5, 270, 5, '#2a0d26'); box(66, 263, 37, 10, '#fffdf6', 1); label('NOW 4% POTATO', 84.5, 270, 5, '#2a0d26');
   },
   diag: { portion: ['INSTANT OBESITY', 'Instant obesity', 'The portion was meant for one. Allegedly.'] }, limits: { portion: [5, 7] },
   notes: [ // seen in the park, never explained; one of each per day
@@ -385,7 +386,7 @@ addStall('fries', {
 });
 
 Object.assign(STALLS.fries, { // seen from above
-  tile: [1.09, 5.6, 1.75, 1.1], dark: '#0f5f5f', note: s => ['OIL:', s.cur.oil < 1 ? 'NEW' : s.cur.oil < 4 ? '2026' : s.cur.oil < 7 ? '2021' : s.cur.oil < 10 ? '2009' : '1994'],
+  tile: [1.09, 5.6, 1.75, 1.1], dark: '#0f5f5f', note: s => ['OIL:', STALLS.fries.oilYear(s.cur.oil)],
   front({ c, box, dot, clock }, w, s) { const { oil, salt } = s.cur, col = ['#ffd23f', '#e0a51c', '#8a5a12', '#4a2a12'][Math.min(3, oil / 3 | 0)]; box(w - 22, 13, 13, 10, '#8d93a8', 1); box(w - 21, 13, 11, 3, col); for (let i = 0; i < 3; i++) dot(w - 19 + i * 3.6, 11 - (clock * 7 + i * 3) % 7, 1.1, oil > 6 ? '#4a3a4a' : '#e9ecf2');
     const h = 1 + salt * .9; c.fillStyle = '#fffdf6'; c.beginPath(); c.moveTo(27 - h * .8, 23); c.lineTo(27, 23 - h); c.lineTo(27 + h * .8, 23); c.fill(); for (let i = 0; i < 7; i++) { const n = Math.min(14, oil * 1.7 - (i * 5) % 7); if (n > 0) box(4 + i * 7.5, 27, 2, n, col, 1); } },
 });
@@ -537,6 +538,7 @@ addStall('ice', {
   sets: [
     { k: 'warm', name: 'Cooling', max: 10, def: 4, col: '#8fd6f2', batch: true, words: v => ['arctic', 'cold', 'cold', 'cool', 'cool', 'cool', 'mild', 'mild', 'summery', 'summery', 'unplugged'][v], eff: (s, v, o) => `Cost per scoop: ${was(usd(STALLS.ice.cost({ warm: o })), usd(STALLS.ice.cost({ warm: v })))}.` },
     { k: 'iceP', name: 'Price', min: 1, max: 12, def: 4, money: true }],
+  temp: v => ['-30', '-20', '-16', '-9', '-6', '-3', '+2', '+6', '+14', '+20', '+28'][v] + '°C', // on the sign, next to the word from the slider
   cost: set => 2.6 - .24 * set.warm, // electricity is the expensive ingredient
   want: (s, g) => g.sweet > 60 ? g.sweet : 0,
   refuse(s, g) { const p = s.set.iceP; if (p > g.rich * (3 + g.mood / 22)) { g.sweet -= 30; return `$${p} for that?`; } },
@@ -568,6 +570,7 @@ addStall('ice', {
     [s => s.cur.warm <= 1 && s.log.ice > 15, 'Two guests are stuck to their ice cream.']],
   de: {
     'Ice cream': 'Eis', 'Ice cream stand': 'Eisbude', 'ICE CREAM': 'EIS', 'Three flavours: white, other white, and warm.': 'Drei Sorten: Weiß, anderes Weiß und Warm.', 'Cooling': 'Kühlung', 'arctic': 'arktisch', 'cold': 'kalt', 'cool': 'kühl', 'mild': 'mild', 'summery': 'sommerlich', 'unplugged': 'Stecker raus',
+    'ARCTIC': 'ARKTISCH', 'COLD': 'KALT', 'COOL': 'KÜHL', 'MILD': 'MILD', 'SUMMERY': 'SOMMERLICH', 'UNPLUGGED': 'STECKER RAUS',
     'Cost per scoop: $#.#.': 'Kosten pro Kugel: $#.#.', 'Cost per scoop: $#.# → $#.#.': 'Kosten pro Kugel: $#.# → $#.#.', 'It has fur.': 'Es hat Fell.', 'I drank a scoop.': 'Ich habe eine Kugel getrunken.', 'It is warmer than me.': 'Es ist wärmer als ich.', 'Soft ice. Very soft.': 'Softeis. Sehr soft.', 'It moved.': 'Es hat sich bewegt.', 'BRAIN FREEZE!': 'HIRNFROST!', 'My tongue is stuck.': 'Meine Zunge klebt fest.',
     'The freezer is a cupboard now.': 'Die Kühltruhe ist jetzt ein Schrank.', 'Flavour of the day: puddle.': 'Sorte des Tages: Pfütze.', 'A penguin applied for a job.': 'Ein Pinguin hat sich beworben.', 'All flavours are white.': 'Alle Sorten sind weiß.', '#% COLD*': '#% KALT*', '*ONCE': '*FRÜHER MAL',
     'ACUTE MELTDOWN': 'AKUTER SCHMELZANFALL', 'Acute meltdown: #.': 'Akuter Schmelzanfall: #.', 'Please keep the guest upright.': 'Gast bitte aufrecht lagern.', 'The toilet is unusually popular today.': 'Die Toilette ist heute erstaunlich beliebt.', 'Guests are asking for a straw with their ice cream.': 'Die Gäste möchten einen Strohhalm zum Eis.', 'Two guests are stuck to their ice cream.': 'Zwei Gäste kleben an ihrem Eis fest.',
@@ -575,7 +578,7 @@ addStall('ice', {
 });
 
 Object.assign(STALLS.ice, { // seen from above
-  tile: [9.6, 5.6, 1.7, 1.1], dark: '#2c7c9c', note: () => ['100%', 'COLD ONCE'],
+  tile: [9.6, 5.6, 1.7, 1.1], dark: '#2c7c9c', note: s => [STALLS.ice.temp(s.cur.warm), STALLS.ice.sets[0].words(s.cur.warm).toUpperCase()],
   front({ box, dot, line, clock }, w, s) { const v = s.cur.warm; box(w - 22, 8, 14, 15, '#e9ecf2', 2); line([[w - 21, 14], [w - 9, 14]], '#8d93a8', 1); dot(w - 11, 11, 1.4, v < 4 ? '#4fc27a' : v < 8 ? '#ffd23f' : '#e8351f'); if (v < 4) for (let i = 0; i < 4; i++) dot(w - 20 + i * 4, 6 - (clock * 6 + i * 4) % 10, 1.2, '#e9ecf2'); },
   around({ at, ink, dot, line }, s, x1, y1) { const v = s.cur.warm; if (v > 4) at(x1 + .35, y1 - .2, 0, () => ink(() => dot(0, 0, 9 + v * 1.3, v > 8 ? '#c9d98a' : '#fff4fa', 4 + v * .5))); if (v > 9) at(x1 + .1, y1 - .5, 0, () => line([[0, -20], [8, -10], [14, 0], [20, -2]], '#34102f', 2)); },
 });
@@ -1299,7 +1302,7 @@ class Sim {
       this.roll(); for (const id of ['fries', 'cola', ...own]) this.add(id);
       const mine = PARTS.filter(p => this.parts[p.id]); this.parts[this.pick(mine).id].c = this.int(14, 24);
     }
-    this.lvl ??= {}; this.crew ??= []; this.binAt ??= []; this.title ??= ''; this.run ??= Math.floor(Math.random() * 1e9); this.lots ??= {}; this.litterLeft ??= 0; for (const d of Object.values(STALLS)) for (const k in d.limits) this.lim[k] ??= this.int(...d.limits[k]); for (const id of this.shops) for (const o of STALLS[id].sets) this.set[o.k] ??= o.def; // older saves
+    this.lvl ??= {}; this.crew ??= []; this.binAt ??= []; this.title ??= ''; this.run ??= Math.floor(Math.random() * 1e9); this.lots ??= {}; this.litterLeft ??= 0; this.tank ??= 10; for (const d of Object.values(STALLS)) for (const k in d.limits) this.lim[k] ??= this.int(...d.limits[k]); for (const id of this.shops) for (const o of STALLS[id].sets) this.set[o.k] ??= o.def; // older saves
     this.fx = [];
     this.startDay();
   }
@@ -1352,7 +1355,7 @@ class Sim {
   insight(id) { if (!this.found.includes(id)) { this.found.push(id); this.emit('insight', { id }); } }
   save() {
     const o = {};
-    for (const k of ['day', 'money', 'rep', 'accidents', 'thrown', 'missing', 'fixes', 'served', 'sickTotal', 'set', 'found', 'lim', 'parts', 'v', 'own', 'renames', 'ev', 'shops', 'stock', 'lvl', 'crew', 'litterLeft', 'binAt', 'title', 'lots', 'run']) o[k] = this[k];
+    for (const k of ['day', 'money', 'rep', 'accidents', 'thrown', 'missing', 'fixes', 'served', 'sickTotal', 'set', 'found', 'lim', 'parts', 'v', 'own', 'renames', 'ev', 'shops', 'stock', 'lvl', 'crew', 'litterLeft', 'tank', 'binAt', 'title', 'lots', 'run']) o[k] = this[k];
     return JSON.parse(JSON.stringify(o));
   }
 
@@ -1363,7 +1366,7 @@ class Sim {
     this.batch = 0; this.prev = { ...this.set };
     this.q = { wc: [] }; this.svc = { wc: 0 }; for (const id of this.shops) { this.q[id] = []; this.svc[id] = 0; } this.rides = {};
     for (const id of this.own) { this.q[id] = []; this.on[id] = false; this.rides[id] = { id, state: 'load', t: 0, wait: 0, riders: [], plan: null, wob: 0, a: 0, hurt: null, smoke: 0, lost: 0 }; }
-    this.tank = 10; this.emptying = 0; this.flood = 0; this.freeUsed = false; this.freeAt = -99;
+    this.emptying = 0; /* the toilet stays as full as it was in the evening */ this.flood = 0; this.freeUsed = false; this.freeAt = -99;
     this.N = Math.round(8 + this.rep * .22 + this.own.length * 4 + (this.shops.length - 2) * 2 + this.own.reduce((n, id) => n + (RIDES[id].draws || 0), 0)); this.toSpawn = this.N; this.spawnAt = 0;
     this.evAt = 12 + this.rnd() * 28; this.evOn = false; this.evFine = 0;
     this.moods = []; this.everOpen = false; this.early = false; this.gone = 0; this.startMoney = this.money;
@@ -1434,7 +1437,7 @@ class Sim {
   }
   mop(p) { const i = this.puddles.indexOf(p); if (i >= 0) { this.puddles.splice(i, 1); this.emit('mop', { x: p.x, y: p.y }); } }
   growToilet() { const l = UPGRADES.wc.levels[this.lvl.wc || 0]; if (!l || this.money < l[0] || this.over || this.phase === 'done') return false; this.pay('built', l[0]); this.lvl.wc = (this.lvl.wc || 0) + 1; return true; } // any time, unlike the evening shop
-  emptyTank() { if (this.phase !== 'open' || this.emptying || this.money < 45) return false; this.pay('clean', 45); this.emptying = 4; this.emit('pump'); return true; }
+  emptyTank() { if (!['inspect', 'open'].includes(this.phase) || this.emptying || this.money < 45) return false; this.pay('clean', 45); this.emptying = 4; this.emit('pump'); return true; }
 
   // ---------- guests ----------
   makeGuest(kind = 'adult') {
@@ -1445,8 +1448,10 @@ class Sim {
   }
   mood(g, d) { g.mood = clamp(g.mood + d, 0, 100); }
   say(g, s, t = 2.2) { g.say = s; g.sayT = t; }
+  has(id) { return this.crew.includes(id); }
+  lines(key) { return this.has('gary') ? TALK[key] : TALK[key].filter(l => !l.includes('Gary')); } // nobody talks about Gary before he works here
   quip(g, key, n) { // one of the lines in mods/sayings.js, never one that was heard just now
-    const L = TALK[g.kind === 'kid' && TALK[key + 'Kid'] ? key + 'Kid' : key], old = this.lately ??= []; let l = this.pick(L); for (let i = 0; i < 6 && old.includes(l); i++) l = this.pick(L);
+    const L = this.lines(g.kind === 'kid' && TALK[key + 'Kid'] ? key + 'Kid' : key), old = this.lately ??= []; let l = this.pick(L); for (let i = 0; i < 6 && old.includes(l); i++) l = this.pick(L);
     old.push(l); if (old.length > 45) old.shift(); l = l.replace('$#', '$' + n); this.say(g, l, 1.7 + l.length * .045);
   }
   chat(dt) { // now and then somebody says how things are going
@@ -1660,8 +1665,10 @@ class Sim {
     g.x = DOOR.x; g.y = DOOR.y; g.delay = 0; if (this.phase !== 'inspect') { this.guests.push(g); this.log.n++; return; }
     const i = this.waiting.length; g.state = 'wait'; g.tx = 200 + (i % 2 ? 1 : -1) * (18 + Math.ceil(i / 2) * 15); g.ty = 466 + (i % 3) * 3; if (i === 0) this.emit('firstguest'); this.waiting.push(g);
   }
+  pumped() { this.emptying = 0; this.tank = 5; this.emit('pumped'); }
   step(dt) {
     this.t += dt; if (this.phase !== 'done') this.stepBus(dt);
+    if (this.emptying > 0 && (this.emptying -= dt) <= 0) this.pumped();
     if (this.phase === 'inspect') this.stepInspect(dt);
     else if (this.phase === 'open' || this.phase === 'closing') this.stepOpen(dt);
   }
@@ -1684,7 +1691,6 @@ class Sim {
       if (this.evOn && this.ev === 'sugar') { this.evFine -= dt; if (this.evFine <= 0) { this.evFine = 14; if (this.cur.sugar > 4) { const v = 15 + 10 * this.own.length; this.pay('fines', v); this.emit('fine', { v }); } } }
       if (this.t >= OPEN) { this.phase = 'closing'; this.t = 0; this.emit('closing'); for (const k in this.q) this.q[k] = []; for (const g of this.guests) if (['idle', 'walk', 'queue', 'diag', 'service'].includes(g.state)) this.leave(g); }
     } else if (this.t > 5 && !this.guests.some(g => g.state === 'fly' || g.state === 'under')) { this.phase = 'done'; return this.endDay(); }
-    if (this.emptying > 0) { this.emptying -= dt; if (this.emptying <= 0) { this.emptying = 0; this.tank = 5; this.emit('pumped'); } }
     if (this.flood > 0) this.flood -= dt;
     for (const id of this.shops) STALLS[id].tick?.(this, dt);
     for (const k of [...this.shops, 'wc']) {
@@ -1752,6 +1758,7 @@ class Sim {
     return 45 + 35 * this.own.length + 15 * (this.shops.length - 2) + 3 * (this.day - 1); }
   endDay() { // no last day: the park runs until the money is gone
     for (const j of [...this.jobs]) this.finishJob(j); // paid work gets finished after closing
+    if (this.emptying > 0) this.pumped();
     const L = this.log; L.mood = this.everOpen ? Math.round(this.avgMood()) : 0; L.rent = this.rent(); this.money -= L.rent; if (this.crew.length) this.pay('wages', this.wages()); if (this.bin) this.pay('haul', this.bin); this.litterLeft = Math.min(25, Math.round(this.litter.length * .6)); L.name = this.name(); L.own = !!this.title;
     L.gone = this.gone; L.closed = this.everOpen && !this.rodeOpen; L.day = this.day;
     if (L.closed) this.insight('closed');
@@ -1848,7 +1855,7 @@ const DE = {
   'Before opening:': 'Vor der Öffnung:', 'the day starts at #:#. The first bus arrives at #:#. Guests get impatient at #:# and are gone at #:#. The park closes at #:#.': 'Der Tag beginnt um #:# Uhr. Um #:# Uhr kommt der erste Bus. Um #:# Uhr werden die Gäste ungeduldig, um #:# Uhr sind sie weg. Der Park schließt um #:# Uhr.',
   'Approval:': 'Freigabe:', 'a ride only runs once all its parts are approved. Fixing or taping a part approves it, and several parts can be worked on at once. The SAFE stamp is free and instant, but repairs nothing.': 'Ein Fahrgeschäft fährt nur, wenn alle seine Teile freigegeben sind. Reparieren oder Kleben gibt ein Teil frei, auch mehrere gleichzeitig. Der Stempel SICHER ist gratis und geht sofort, repariert aber nichts.',
   'Accidents:': 'Unfälle:', 'the signs show the state of each part: ok, worn (!) or awful (!!). Repairing is up to you, even while the park is open: stop the ride first. If a visibly damaged part breaks, compensation is higher.': 'Die Schilder zeigen den Zustand jedes Teils: ok, abgenutzt (!) oder übel (!!). Ob du reparierst, entscheidest du, auch bei offenem Park: Halte die Bahn dafür erst an. Bricht ein sichtbar kaputtes Teil, wird die Entschädigung teurer.',
-  'While open:': 'Während der Öffnung:', 'every slider has side effects nobody told you about. Try things and watch the guests. The park tells you what it sees, never why. Mop puddles by tapping them and watch the toilet.': 'Jeder Regler hat Nebenwirkungen, von denen dir keiner erzählt hat. Probier herum und beobachte die Gäste. Der Park meldet dir, was er sieht, aber nie, warum. Wisch Pfützen durch Antippen weg und behalte die Toilette im Auge.',
+  'While open:': 'Während der Öffnung:', 'every slider has side effects nobody told you about. Try things and watch the guests. The park tells you what it sees, never why. Mop puddles by tapping them and watch the toilet. Nobody empties it overnight.': 'Jeder Regler hat Nebenwirkungen, von denen dir keiner erzählt hat. Probier herum und beobachte die Gäste. Der Park meldet dir, was er sieht, aber nie, warum. Wisch Pfützen durch Antippen weg und behalte die Toilette im Auge. Über Nacht leert die keiner.',
   'In the evening:': 'Am Abend:', 'buy rides, stalls and improvements, or hire people. Rent goes up every day.': 'Kauf Fahrgeschäfte, Buden und Verbesserungen oder stell Leute ein. Die Miete steigt jeden Tag.',
   'No end:': 'Kein Ende:', 'the park runs until you are broke, then you start again with nothing. After # accidents the authorities close it, and it reopens under a new name for a fee. A day without accidents removes one.': 'Der Park läuft, bis du pleite bist. Dann beginnst du wieder von vorne. Nach # Unfällen schließt ihn das Amt, und er eröffnet gegen Gebühr unter neuem Namen. Ein Tag ohne Unfall streicht einen.',
   'The game saves after each day in this browser. All diagnoses are nonsense, issued by a cashier.': 'Nach jedem Tag wird in diesem Browser gespeichert. Alle Diagnosen sind Unsinn und stammen von der Kasse.',
@@ -1860,9 +1867,10 @@ const DE = {
   'OIL:': 'ÖL VON:',
   'NEW': 'HEUTE',
   'FRUIT': 'FRUCHT',
+  'Toilet: #% full.': 'Toilette: zu #% voll.', 'It will still be there tomorrow.': 'Morgen ist das noch da.',
+  'It is back together. Some parts were left over.': 'Alles wieder zusammengebaut. Ein paar Teile waren übrig.', 'Two guests pushed the train back on. They still had to pay.': 'Zwei Gäste haben den Zug zurückgeschoben. Bezahlen mussten sie trotzdem.', 'Taped. Not professionally. By you.': 'Geklebt. Nicht professionell. Von dir.',
   'HANDMADE': 'HANDARBEIT',
   'PINEAPPLE': 'ANANAS',
-  'COLD ONCE': 'KALT (EINST)',
   'Guest no. #': 'Gast Nr. #', 'Girl, no. #': 'Mädchen, Nr. #', 'Boy, no. #': 'Junge, Nr. #', 'Mum, no. #': 'Mama, Nr. #', 'Dad, no. #': 'Papa, Nr. #', 'Woman, no. #': 'Frau, Nr. #', 'Man, no. #': 'Mann, Nr. #', 'Here with the family.': 'Mit der Familie hier.',
   'She likes it here.': 'Es gefällt ihr hier.', 'She does not like it here.': 'Es gefällt ihr hier nicht.', 'She liked it.': 'Es hat ihr gefallen.', 'She did not like it.': 'Es hat ihr nicht gefallen.',
   'Repaired by Gary.': 'Von Gary repariert.',
@@ -1939,7 +1947,7 @@ const FX = {
   land(e) { if (e.how === 'chute' || e.how === 'off') return; if (e.how === 'pipe') return tone(500, 80, .4, 'sine', .1); const col = { fries: '#ffd23f', cola: '#f28a1e', bush: '#2f8a4a' }[e.how] || '#c98f6b'; puff(...(STALLS[e.how] ? P(...roof(e.how)) : e.how === 'bush' ? P(...BUSH, 14) : here(e.x, e.y)), 18, col, 90, 200, 5); if (!calm) shake = Math.max(shake, 4); play('klatsch', .9) || (e.how === 'cola' ? noise(.5, 1500, .25) : noise(.25, 300, .35)); },
   fat(e) { puff(...here(e.x, e.y, 16), 9, '#fffdf6', 60, 60, 3.4, .6); play('plopp', .8) || (tone(180, 620, .22, 'sine', .11), tone(620, 420, .1, 'sine', .08, .2)); },
   photo(e) { if (mode !== 'game' || (snap?.crash && !e.crash) || (!e.crash && snap && Math.random() < .6)) return; clearTimeout(snapAt); snapAt = setTimeout(() => { if (mode !== 'game' || !sim.rides[e.ride]) return; takePhoto(e.ride, e.crash); flashT = 1; play('foto', .8) || tone(2400, 1500, .06, 'square', .04); }, e.crash ? 480 : 0); },
-  gary(e) { toast(e.small ? 'Gary put it back together. Some parts were left over.' : 'Gary pushed the train back on. Gary is not insured.'); },
+  gary(e) { const G = sim.has('gary'); toast(e.small ? G ? 'Gary put it back together. Some parts were left over.' : 'It is back together. Some parts were left over.' : G ? 'Gary pushed the train back on. Gary is not insured.' : 'Two guests pushed the train back on. They still had to pay.'); },
   pop(e) { puff(...P(8.6, 9, 62), 14, '#5bb7d8', 80); tone(200, 900, .2, 'sine', .1); }, ratdown(e) { tone(1500, 500, .18, 'triangle', .05); puff(...here(e.x, e.y), 3, '#c98f6b', 25); }, ratpick(e) { text(...here(e.x, e.y, 10), '+1', '#ffb3dc'); tone(900, 1300, .08, 'triangle', .04); },
   tapesnap() { toast('That was the sound of tape.'); play('klebeband', 1) || tone(600, 90, .2, 'sawtooth', .08); },
   diag() { tone(700, 700, .09); tone(700, 700, .09, 'square', .05, .16); tone(700, 350, .3, 'square', .05, .32); },
@@ -2430,7 +2438,7 @@ const doing = g => ({ wait: 'Waiting at the gate', enter: 'Just arriving', ride:
   || (g.state === 'queue' ? `In the queue: ${g.qk === 'wc' ? 'Toilet' : STALLS[g.qk]?.place || RIDES[g.qk].name}` : g.next === 'exit' && g.state === 'walk' ? 'On the way home' : g.food > 0 || g.slice > 0 || g.cone > 0 || g.floss > 0 ? 'Eating' : g.cup > 0 || g.mug > 0 ? 'Drinking' : 'Strolling around');
 const thought = g => { // the same lines as in the speech bubbles; what was just said, else what is most urgent, a new one every nine seconds
   if (g.sayT > 0 && g.say) return g.say; if (['fly', 'chute'].includes(g.state)) return 'Aaaaaah!'; if (g.state === 'under') return 'It is dark and it smells.'; if (g.state === 'diag') return 'I feel strange.';
-  const k = topics(sim, g)[0], L = TALK[g.kind === 'kid' && TALK[k + 'Kid'] ? k + 'Kid' : k]; return L[(g.id * 7 + Math.floor(g.life / 9)) % L.length]; };
+  const k = topics(sim, g)[0], L = sim.lines(g.kind === 'kid' && TALK[k + 'Kid'] ? k + 'Kid' : k); return L[(g.id * 7 + Math.floor(g.life / 9)) % L.length]; };
 const FEEL = [['mood', 'Mood', '#4fc27a'], ['nausea', 'Nausea', '#8fd14a'], ['hunger', 'Hunger', '#f58220'], ['thirst', 'Thirst', '#5bb7d8'], ['bladder', 'Bladder', '#ffd23f']];
 const guestCard = () => `<div class="card guest"><div><h2 id="g-v"></h2><p id="g-t"></p><p id="g-d"></p></div></div><div class="feel">${FEEL.map(([k, n, col]) => `<span>${n}</span><div class="bar"><i id="g-${k}" style="background:${col}"></i></div>`).join('')}</div>`;
 function guestLive(g) { const [v, l] = verdict(g), e = $('#g-v'); if (!e) return; put('#g-v', v); e.className = 'v-' + l; put('#g-t', `"${T(thought(g))}"`); put('#g-d', doing(g)); for (const [k] of FEEL) $('#g-' + k).style.width = clamp(g[k], 0, 100) + '%'; }
@@ -2816,7 +2824,7 @@ function build() {
   if (RIDES[at] && (ins || shut)) {
     const def = partOf(sel), p = sim.parts[sel], l = level(sel);
     h += `<div class="parts" style="grid-template-columns:repeat(${sim.mine(def.ride).length},minmax(0,1fr))">${sim.mine(def.ride).map(q => { const s = level(q.id), P = sim.parts[q.id]; return `<button data-part="${q.id}" aria-pressed="${q.id === sel}">${q.name}<small class="st-${s}">${sim.jobOf(q.id) ? 'In progress' : P.fixed && !P.broke ? 'Fixed' : P.tape ? 'Taped' : P.stamped ? 'SAFE' : { bad: 'Awful', meh: 'Meh', ok: 'Fine' }[s]}</small></button>`; }).join('')}</div>
-    <div class="card"><canvas id="close" role="img" aria-label="Close-up: ${def.name}"></canvas><div><h2>${def.name}</h2><p>${p.tape ? 'Taped. Professionally, by Gary.' : p.stamped && !p.fixed && l !== 'ok' ? 'You saw it and stamped it. If it breaks, that gets expensive.' : def[l]}</p><div class="bar" data-job="${sel}"><i></i></div></div></div>
+    <div class="card"><canvas id="close" role="img" aria-label="Close-up: ${def.name}"></canvas><div><h2>${def.name}</h2><p>${p.tape ? sim.has('gary') ? 'Taped. Professionally, by Gary.' : 'Taped. Not professionally. By you.' : p.stamped && !p.fixed && l !== 'ok' ? 'You saw it and stamped it. If it breaks, that gets expensive.' : def[l]}</p><div class="bar" data-job="${sel}"><i></i></div></div></div>
     <div class="acts${shut ? ' two' : ''}"><button data-act="tape" id="a-tape">Tape<small>$${TAPE_COST}, ${T_TAPE}s</small></button><button data-act="fix" id="a-fix">Fix<small>$${def.cost}, ${T_FIX}s</small></button>${shut ? '' : '<button data-act="safe" id="a-safe" class="red">SAFE<small>free</small></button>'}</div>`;
     if (ins) h += slider({ ...SETS[at + 'P'], name: 'Ticket' }, 1);
   }
@@ -2852,7 +2860,7 @@ function update() {
   dis('#a-tape', !s.canWork('tape', sel)); dis('#a-fix', !s.canWork('fix', sel)); dis('#a-safe', p.stamped);
   if (RIDES[focus?.id] && s.phase === 'open') { const r = focus.id, w = s.working(r); dis('#stopb', !s.on[r] && w); put('#why', s.on[r] ? 'Stop the ride to repair it. The queue will not be pleased.' : w ? 'The ride can open when the work is done.' : s.atRest(r) ? 'Now you can repair. Several parts at once, if you like.' : 'Repairs can start as soon as everybody is off.'); }
   for (const b of panel.querySelectorAll('[data-job]')) { const j = s.jobOf(b.dataset.job); b.firstChild.style.width = j ? (1 - j.t / j.len) * 100 + '%' : 0; }
-  dis('#free', s.freeUsed || s.phase !== 'open'); dis('#pump', s.emptying || s.money < 45 || s.phase !== 'open'); dis('#mop', !s.puddles.length); for (const e of panel.querySelectorAll('[data-build]')) e.disabled = s.money < STALLS[e.dataset.build].price || s.phase === 'done'; dis('#wcup', !wcNext() || s.money < wcNext()[0] || s.phase === 'done');
+  dis('#free', s.freeUsed || s.phase !== 'open'); dis('#pump', s.emptying || s.money < 45 || !['inspect', 'open'].includes(s.phase)); dis('#mop', !s.puddles.length); for (const e of panel.querySelectorAll('[data-build]')) e.disabled = s.money < STALLS[e.dataset.build].price || s.phase === 'done'; dis('#wcup', !wcNext() || s.money < wcNext()[0] || s.phase === 'done');
   const t = $('#tank i'); if (t) { t.style.width = clamp(s.tank, 0, 100) + '%'; t.style.background = s.tank > 70 ? '#e8351f' : '#5bb7d8'; put('#tankn', Math.round(s.tank) + '%'); }
   put('#note', s.batch > 0 && STALLS[focus?.id] ? `Old batch is still being served. New one in ${Math.ceil(s.batch)}s.` : s.evOn ? `${EVENTS[s.ev].name}: ${EVENTS[s.ev].text}` : RIDES[focus?.id] ? 'Guests pay more when they are happy.' : 'Try things. Then watch the guests.');
 }
@@ -2907,6 +2915,7 @@ function receipt() {
   if (d.salt) li.push(`Almost died of thirst: ${d.salt}. Just add soda.`);
   if (L.sick) li.push(`Customer feedback, liquid: ${L.sick}.`);
   if (L.slips) li.push(`Free ice skating: ${L.slips} guests.`);
+  if (s.tank > 40) li.push(`Toilet: ${Math.round(s.tank)}% full. It will still be there tomorrow.`);
   if (L.floods) li.push(`Toilet capacity: 20. Toilet ambition: 85.`);
   const rv = !s.everOpen ? '"Lovely gate. Never opened. 1 star."' : L.thrown && L.mood > 60 ? '"Ride: 1 star. Fries: 5 stars. Would almost die again."' : L.thrown ? pick(['"I arrived by car and left by air."', '"My husband is still up there. 2 stars."']) : L.floods ? '"The wave pool was a surprise."' : sick > 4 ? '"Went in for a snack, came out with a diagnosis."' : L.sick > 6 ? '"Colourful floor. Do not touch the floor."' : L.closed ? '"Very safe. Will not be coming back."' : L.mood > 75 ? pick(['"The soda made me forget my own name. 5 stars."', '"Nobody died in front of me. Lovely day."']) : L.mood > 45 ? '"It was a place."' : '"I have been happier at the dentist."';
   let end = '', btn = `<button class="yel big" id="shopb">Evening shopping</button><button class="dk" id="next">Day ${s.day + 1}</button>`;
@@ -2937,7 +2946,7 @@ function shop() {
 }
 const noiseAt = i => tone(1800, 1500, .05, 'square', .02, i * .09);
 const info = h => { delete dlg.dataset.lock; dlg.innerHTML = `<div class="book">${h}<button class="yel" id="shut">Close</button></div>`; localize(dlg); dlg.showModal(); dlg.scrollTop = 0; };
-const HOW = `<h2>How to play</h2><p style="margin-top:10px"><b>Before opening:</b> the day starts at 9:00. The first bus arrives at 9:30. Guests get impatient at 9:45 and are gone at 10:00. The park closes at 18:00.</p><p><b>Approval:</b> a ride only runs once all its parts are approved. Fixing or taping a part approves it, and several parts can be worked on at once. The SAFE stamp is free and instant, but repairs nothing.</p><p><b>Accidents:</b> the signs show the state of each part: ok, worn (!) or awful (!!). Repairing is up to you, even while the park is open: stop the ride first. If a visibly damaged part breaks, compensation is higher.</p><p><b>While open:</b> every slider has side effects nobody told you about. Try things and watch the guests. The park tells you what it sees, never why. Mop puddles by tapping them and watch the toilet.</p><p><b>Tapping:</b> tap a ride, a stall or the toilet to get its controls. Tap a free lot to build any stall there. Tap a guest to see how they feel and whether they like it here.</p><p><b>In the evening:</b> buy rides, stalls and improvements, or hire people. Rent goes up every day. The first-aid tent and the pharmacy treat what the park has done, for a fee. The ride camera sells photos.</p><p><b>No end:</b> the park runs until you are broke, then you start again with nothing. After 6 accidents the authorities close it, and it reopens under a new name for a fee. A day without accidents removes one.</p><p style="margin-bottom:14px">The game saves after each day in this browser. All diagnoses are nonsense, issued by a cashier.</p>`;
+const HOW = `<h2>How to play</h2><p style="margin-top:10px"><b>Before opening:</b> the day starts at 9:00. The first bus arrives at 9:30. Guests get impatient at 9:45 and are gone at 10:00. The park closes at 18:00.</p><p><b>Approval:</b> a ride only runs once all its parts are approved. Fixing or taping a part approves it, and several parts can be worked on at once. The SAFE stamp is free and instant, but repairs nothing.</p><p><b>Accidents:</b> the signs show the state of each part: ok, worn (!) or awful (!!). Repairing is up to you, even while the park is open: stop the ride first. If a visibly damaged part breaks, compensation is higher.</p><p><b>While open:</b> every slider has side effects nobody told you about. Try things and watch the guests. The park tells you what it sees, never why. Mop puddles by tapping them and watch the toilet. Nobody empties it overnight.</p><p><b>Tapping:</b> tap a ride, a stall or the toilet to get its controls. Tap a free lot to build any stall there. Tap a guest to see how they feel and whether they like it here.</p><p><b>In the evening:</b> buy rides, stalls and improvements, or hire people. Rent goes up every day. The first-aid tent and the pharmacy treat what the park has done, for a fee. The ride camera sells photos.</p><p><b>No end:</b> the park runs until you are broke, then you start again with nothing. After 6 accidents the authorities close it, and it reopens under a new name for a fee. A day without accidents removes one.</p><p style="margin-bottom:14px">The game saves after each day in this browser. All diagnoses are nonsense, issued by a cashier.</p>`;
 
 // ---------- Impressum and privacy policy ----------
 // Hier die eigenen Daten eintragen. Solange noch etwas in [eckigen Klammern] steht, zeigt die veröffentlichte Seite
